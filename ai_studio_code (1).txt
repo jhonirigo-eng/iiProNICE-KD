@@ -1,0 +1,177 @@
+import React, { useState, useMemo } from 'react';
+
+// This helper component is defined outside the main App component
+// to prevent it from being recreated on every render, which is a common React pitfall.
+interface InputFieldProps {
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  placeholder: string;
+}
+
+const InputField: React.FC<InputFieldProps> = ({ label, value, onChange, placeholder }) => (
+  <div className="w-full">
+    <label className="block text-sm font-medium text-gray-400 mb-2">{label}</label>
+    <input
+      type="number"
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      min="0"
+      className="w-full bg-gray-700 border border-gray-600 text-white placeholder-gray-500 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition duration-300"
+      // Hide spin buttons for a cleaner look
+      style={{ appearance: 'textfield' }}
+    />
+  </div>
+);
+
+
+const App: React.FC = () => {
+  const [kills, setKills] = useState<string>('');
+  const [deaths, setDeaths] = useState<string>('');
+
+  const handleKillsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // Allow empty string or non-negative integers
+    if (value === '' || /^\d*$/.test(value)) {
+      setKills(value);
+    }
+  };
+
+  const handleDeathsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    if (value === '' || /^\d*$/.test(value)) {
+      setDeaths(value);
+    }
+  };
+
+  const { kdPercentageText, colorClass, nextKillInfo, isPerfect } = useMemo(() => {
+    const numKills = parseInt(kills, 10);
+    const numDeaths = parseInt(deaths, 10);
+
+    if (isNaN(numKills) && isNaN(numDeaths)) {
+      return {
+        kdPercentageText: '--',
+        colorClass: 'text-gray-500',
+        nextKillInfo: null,
+        isPerfect: false,
+      };
+    }
+
+    const cleanKills = !isNaN(numKills) && numKills > 0 ? numKills : 0;
+    const cleanDeaths = !isNaN(numDeaths) && numDeaths > 0 ? numDeaths : 0;
+    const total = cleanKills + cleanDeaths;
+    
+    if (total === 0) {
+      return {
+        kdPercentageText: '0.00%',
+        colorClass: 'text-gray-400',
+        nextKillInfo: {
+            target: '100%',
+            killsNeeded: 1,
+            isStarter: true
+        },
+        isPerfect: false,
+      };
+    }
+    
+    if (cleanDeaths === 0) {
+      return {
+        kdPercentageText: '100.00%',
+        colorClass: 'text-cyan-400',
+        nextKillInfo: null,
+        isPerfect: true,
+      };
+    }
+    
+    const percentage = (cleanKills / total) * 100;
+
+    let color = 'text-yellow-400';
+    if (percentage < 50) {
+      color = 'text-red-500';
+    } else if (percentage >= 75) {
+      color = 'text-green-400';
+    }
+
+    let nextKillInfo = null;
+    if (percentage < 100) {
+        const targetPercent = Math.floor(percentage) + 1;
+        const R = targetPercent / 100;
+        const neededKillsRaw = (R * cleanDeaths) / (1 - R) - cleanKills;
+        const killsNeeded = Math.ceil(neededKillsRaw);
+        
+        nextKillInfo = {
+            target: `${targetPercent}%`,
+            killsNeeded: killsNeeded > 0 ? killsNeeded : 1,
+        };
+    }
+
+    return {
+      kdPercentageText: `${percentage.toFixed(2)}%`,
+      colorClass: color,
+      nextKillInfo: nextKillInfo,
+      isPerfect: false,
+    };
+
+  }, [kills, deaths]);
+
+  return (
+    <main className="min-h-screen bg-gray-900 text-white flex flex-col items-center justify-center p-4 selection:bg-cyan-500 selection:text-black">
+      <div className="w-full max-w-md bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl shadow-2xl shadow-cyan-500/10 p-8 transform transition-all duration-500 hover:scale-[1.02]">
+        <header className="text-center mb-8">
+          <h1 className="font-orbitron text-5xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500 mb-2">
+            IIPRONICE
+          </h1>
+          <p className="text-gray-400">Calculadora de K/D</p>
+        </header>
+
+        <section className="space-y-6">
+          <InputField
+            label="Abates (Kills)"
+            value={kills}
+            onChange={handleKillsChange}
+            placeholder="Ex: 25"
+          />
+          <InputField
+            label="Mortes (Deaths)"
+            value={deaths}
+            onChange={handleDeathsChange}
+            placeholder="Ex: 10"
+          />
+        </section>
+
+        <section className="mt-10 pt-6 border-t border-gray-700">
+          <div className="text-center">
+            <p className="text-lg text-gray-400 mb-2">Sua Porcentagem K/D é</p>
+            <div
+              className={`font-orbitron text-7xl font-bold transition-colors duration-300 ${colorClass}`}
+            >
+              {kdPercentageText}
+            </div>
+            {isPerfect && (
+               <p className="text-sm text-cyan-400 mt-1">PERFEITO! ({kills} Abates)</p>
+            )}
+            {nextKillInfo && (
+                <div className="mt-4 text-center text-gray-400 text-sm transition-opacity duration-300">
+                    {nextKillInfo.isStarter ? (
+                        <p>Você precisa de <span className="font-bold text-white">{nextKillInfo.killsNeeded}</span> abate para começar.</p>
+                    ) : (
+                        <p>
+                            Para alcançar <span className="font-bold text-white">{nextKillInfo.target}</span>, você precisa de mais{' '}
+                            <span className="font-bold text-white">{nextKillInfo.killsNeeded}</span>{' '}
+                            {nextKillInfo.killsNeeded === 1 ? 'abate' : 'abates'}.
+                        </p>
+                    )}
+                </div>
+            )}
+          </div>
+        </section>
+      </div>
+      <footer className="absolute bottom-4 text-center text-gray-600 text-xs">
+        <p>&copy; {new Date().getFullYear()} IIPRONICE. Feito com paixão para gamers.</p>
+      </footer>
+    </main>
+  );
+};
+
+export default App;

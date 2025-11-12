@@ -1,0 +1,4 @@
+{
+  "name": "IIPRONICE Calculadora de KD",
+  "description": "Uma calculadora simples e bonita para calcular sua razão de Abates/Mortes (K/D) em jogos. Insira seus abates e mortes para ver seu desempenho."
+}
